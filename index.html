@@ -441,7 +441,7 @@ details.cousins td:first-child{font-weight:600;white-space:nowrap}
       <button class="tb" id="helpBtn" title="How to use the tree">How to use</button>
       <div class="legend"><span><i style="background:var(--leaf)"></i>living</span><span><i style="background:var(--maroon)"></i>in memory</span><span><i style="background:var(--bark);border-radius:50%"></i>folded branch, tap to open</span></div>
     </div>
-    <div class="canvas"><svg id="svg" role="img" aria-label="Family tree"></svg><div class="hint">Drag to move · scroll to zoom · tap a name for details</div></div>
+    <div class="canvas"><svg id="svg" role="img" aria-label="Family tree"></svg><div class="hint">Drag to move · scroll to zoom · tap a name for details and children</div></div>
     <aside class="panel" id="panel" aria-live="polite"></aside>
   </section>
 
@@ -717,9 +717,9 @@ function update(){
   ne.append('text').attr('class','cnt').attr('dy','3.5');
   ne.append('image').attr('class','ph').attr('x',13).attr('y',-15).attr('width',30).attr('height',30).attr('preserveAspectRatio','xMidYMid slice').on('click',(e,d)=>openPerson(realOf(d)));
   ne.append('circle').attr('class','ring').attr('cx',28).attr('cy',0).attr('r',15);
-  ne.append('text').attr('class','nm').attr('x',13).attr('dy','-1').on('click',(e,d)=>openPerson(realOf(d)));
+  ne.append('text').attr('class','nm').attr('x',13).attr('dy','-1').on('click',(e,d)=>tapName(d,realOf(d)));
   ne.append('text').attr('class','st').attr('dy','-1').on('click',(e,d)=>{if(d.data.echo){reveal(d.data.id);openPerson(realOf(d));}else openPerson(realOf(d));});
-  ne.append('text').attr('class','sp').attr('x',13).attr('dy','12').on('click',(e,d)=>{const s=spousesOf(d.data)[0];if(s)openPerson(s);});
+  ne.append('text').attr('class','sp').attr('x',13).attr('dy','12').on('click',(e,d)=>{const s=spousesOf(d.data)[0];if(s)tapName(d,s);});
   const all=ne.merge(node);
   const closed=d=>!d.children&&d._children&&d._children.length;
   all.attr('transform',d=>`translate(${d.y},${d.x})`)
@@ -742,6 +742,9 @@ function update(){
   all.select('text.sp').text(d=>{const s=spousesOf(d.data).filter(named);return s.length?'& '+s.map(x=>x.name).join(' / '):'';});
 }
 function toggle(d){ if(d.children){d.children=null;} else {d.children=d._children;} update(); if(typeof tourDid==='function')tourDid('toggle',d); }
+// A tap on a name opens the card and also unfolds that person's children: the bud is small and hard to hit (Dec 27).
+// It never folds a branch; the leaf does that.
+function tapName(d,p){const shut=!d.children&&d._children&&d._children.length; if(shut)toggle(d); openPerson(p); if(shut)centerOn(d);}
 // Open every folded branch on the way down to a person (or to the descendant they married), then return their node.
 function expandPathTo(id){let p=byId.get(id); if(!p)return null;
   if(!p.desc){p=spousesOf(p).find(s=>s.desc); if(!p)return null;}
@@ -797,7 +800,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.search'))hits.hidde
 
 // person panel
 const panel=document.getElementById('panel'); let current=null;
-function openPerson(p){current=p;show('tree');if(typeof tourDid==='function')setTimeout(()=>tourDid('person',p),0);const sp=spousesOf(p), ch=childrenOf(p), pa=p.parents.map(id=>byId.get(id)).filter(Boolean);
+function openPerson(p){current=p;show('tree');if(typeof tourDid==='function')setTimeout(()=>tourDid('person',p),0);const sp=spousesOf(p), ch=childrenOf(p.id), pa=p.parents.map(id=>byId.get(id)).filter(Boolean);
   const lockd=`<span class="locked">family view only</span>`;
   const rows=[];
   if(p.born||p.died)rows.push(['Years',canSee(p)?years(p):lockd]);
@@ -1446,7 +1449,7 @@ const first=d=>short(d.data).split(' ')[0];
 function buildTour(){const steps=[], bud=pickBud(); tCtx={bud};
   if(bud){const n=bud._children.length;
     steps.push({el:()=>{const e=nodeEl(bud);return e&&e.querySelector('.bud');},pad:12,tap:true,wait:'toggle',h:'Open a branch',
-      p:`Most branches start folded. This round bud means ${first(bud)} has ${n} ${n===1?'child':'children'} tucked inside. <b>Tap the bud</b> to open it.`,
+      p:`Most branches start folded. This round bud means ${first(bud)} has ${n} ${n===1?'child':'children'} tucked inside. <b>Tap the bud</b>, or the name, to open it.`,
       demo:()=>{if(!bud.children)toggle(bud); else nextStep();}});
     steps.push({el:()=>{const els=(bud.children||[]).map(k=>{const e=nodeEl(k);return e&&e.querySelector('text.nm');}).filter(Boolean);return els.length?els:null;},pad:8,tap:true,wait:'person',
       before:()=>{const k=bud.children&&bud.children[0]; if(k)panTo(k,.22,(bud.children[0].x+bud.children[bud.children.length-1].x)/2);},
